@@ -79,7 +79,7 @@ jobs:
           assert len(rows) == 2190, len(rows)
           with open("btcusdt-4h-2025.csv", "w", newline="") as fh:
               writer = csv.writer(fh)
-              writer.writerow(["time", "open", "high", "low", "close", "volume"])
+              writer.writerow(["timestamp", "open", "high", "low", "close", "volume"])
               for r in rows:
                   writer.writerow([datetime.fromtimestamp(int(r[0]) / 1_000_000, tz=timezone.utc).isoformat().replace("+00:00", "Z"), r[1], r[2], r[3], r[4], r[5]])
       - name: Fetch instruments and import candles into catalog
