@@ -82,29 +82,29 @@ jobs:
               writer.writerow(["time", "open", "high", "low", "close", "volume"])
               for r in rows:
                   writer.writerow([datetime.fromtimestamp(int(r[0]) / 1_000_000, tz=timezone.utc).isoformat().replace("+00:00", "Z"), r[1], r[2], r[3], r[4], r[5]])
-      - name: Import candles into throwaway catalog
+      - name: Fetch instruments and import candles into catalog
         run: |
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog fetch-instruments --path "$RUNNER_TEMP/catalog" --venue BINANCE --quote USDT
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog import-csv --path "$RUNNER_TEMP/catalog" --file btcusdt-4h-2025.csv --kind bars --instrument bx-market:v2/BINANCE/BTCUSDT --candle-series bx-candle:v2/BINANCE/BTCUSDT/hour/4/last/provider
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog series --path "$RUNNER_TEMP/catalog"
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog fetch-instruments --path ./catalog --venue BINANCE --quote USDT
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog import-csv --path ./catalog --file btcusdt-4h-2025.csv --kind bars --instrument bx-market:v2/BINANCE/BTCUSDT --candle-series bx-candle:v2/BINANCE/BTCUSDT/hour/4/last/provider
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog series --path ./catalog
       - name: Validate strategy against catalog
         run: >-
           dotnet run --project src/Bytex.Cli -c Release --no-build --
           documents validate --document examples/community/raynunox-ibs-trend-dip/strategy.json
-          --catalog "$RUNNER_TEMP/catalog"
+          --catalog ./catalog
       - name: Validate Donchian breakout against catalog
         run: >-
           dotnet run --project src/Bytex.Cli -c Release --no-build --
           documents validate --document examples/community/raynunox-donchian-breakout/strategy.json
-          --catalog "$RUNNER_TEMP/catalog"
+          --catalog ./catalog
       - name: Backtest IBS trend-dip on real 2025 data
         run: |
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-ibs-trend-dip/backtest.json --catalog "$RUNNER_TEMP/catalog" --json | tee examples/community/raynunox-ibs-trend-dip/backtest-summary.json
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-ibs-trend-dip/backtest.json --json | tee examples/community/raynunox-ibs-trend-dip/backtest-summary.json
           ls -la backtest-output/
           cp backtest-output/result.json examples/community/raynunox-ibs-trend-dip/result.json
       - name: Backtest Donchian breakout on same real 2025 data
         run: |
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-donchian-breakout/backtest.json --catalog "$RUNNER_TEMP/catalog" --json | tee examples/community/raynunox-donchian-breakout/backtest-summary.json
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-donchian-breakout/backtest.json --json | tee examples/community/raynunox-donchian-breakout/backtest-summary.json
           ls -la backtest-output/
           cp backtest-output/result.json examples/community/raynunox-donchian-breakout/result.json
           cp examples/community/raynunox-ibs-trend-dip/data-checksums.txt examples/community/raynunox-donchian-breakout/data-checksums.txt
