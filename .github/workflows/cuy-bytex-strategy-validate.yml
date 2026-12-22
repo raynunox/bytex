@@ -84,6 +84,7 @@ jobs:
                   writer.writerow([datetime.fromtimestamp(int(r[0]) / 1_000_000, tz=timezone.utc).isoformat().replace("+00:00", "Z"), r[1], r[2], r[3], r[4], r[5]])
       - name: Import candles into throwaway catalog
         run: |
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog fetch-instruments --path "$RUNNER_TEMP/catalog" --venue BINANCE --quote USDT
           dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog import-csv --path "$RUNNER_TEMP/catalog" --file btcusdt-4h-2025.csv --kind bars --instrument bx-market:v2/BINANCE/BTCUSDT --candle-series bx-candle:v2/BINANCE/BTCUSDT/hour/4/last/provider
           dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog series --path "$RUNNER_TEMP/catalog"
       - name: Validate strategy against catalog
