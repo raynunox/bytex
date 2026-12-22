@@ -57,7 +57,7 @@ jobs:
           with open("examples/community/raynunox-ibs-trend-dip/data-checksums.txt") as fh:
               for line in fh:
                   parts = line.split()
-                  if len(parts) == 2:
+                  if len(parts) == 2 and len(parts[0]) == 64:
                       month = re.search(r"(2025-\d{2})", parts[1]).group(1)
                       pinned[month] = parts[0]
           assert len(pinned) == 12, pinned
