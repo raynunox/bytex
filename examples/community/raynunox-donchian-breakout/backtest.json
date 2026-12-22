@@ -1,25 +1,32 @@
 {
-  "catalogPath": "./catalog",
+  "schemaVersion": "1.0",
+  "catalog": {
+    "kind": "directory",
+    "path": "./catalog"
+  },
   "document": {
-    "kind": "strategy",
+    "kind": "file",
     "path": "examples/community/raynunox-donchian-breakout/strategy.json"
   },
   "output": {
     "kind": "directory",
-    "path": "./backtest-output"
+    "path": "examples/community/raynunox-donchian-breakout/backtest-output"
   },
   "backtest": {
-    "from": "2025-01-01T00:00:00Z",
-    "to": "2026-01-01T00:00:00Z",
-    "initialCash": "100000",
-    "baseCurrency": "USDT",
-    "feeRateBps": "10",
-    "slippageBps": "5"
-  },
-  "data": {
-    "source": "binance-public-data",
-    "urlTemplate": "https://data.binance.vision/data/spot/monthly/klines/BTCUSDT/4h/BTCUSDT-4h-{yyyy}-{MM}.zip",
-    "months": "2025-01..2025-12",
-    "note": "Real Binance spot klines, 2190 candles. CI downloads, verifies SHA256 against the pinned checksums (data-checksums.txt, same pinned dataset as raynunox-ibs-trend-dip), converts CSV, imports into a throwaway catalog, validates, then runs this backtest. Thresholds fixed before this run and not tuned after seeing the result."
+    "start": "2025-01-01T00:00:00.000Z",
+    "end": "2025-12-31T23:59:59.000Z",
+    "startingBalance": {
+      "value": "100000",
+      "currency": "USDT"
+    },
+    "initialPositions": [],
+    "execution": {
+      "type": "broker",
+      "fill": {
+        "feeRate": "0.001",
+        "slippageBps": "5"
+      }
+    },
+    "benchmarkInstrument": "bx-market:v2/BINANCE/BTCUSDT"
   }
 }
