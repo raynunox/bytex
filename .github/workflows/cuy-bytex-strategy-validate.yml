@@ -1,0 +1,48 @@
+name: cuy-bytex-strategy-validate
+# FORK-ONLY validation helper for the raynunox-ibs-trend-dip community
+# strategy. Do NOT include this file in the upstream PR branch; keep it on a
+# separate validation branch in raynunox/bytex (same pattern as the earlier
+# cuy-run-report workflow, which proved .NET 10 runs in this fork's Actions).
+on:
+  push:
+    paths:
+      - "examples/community/raynunox-ibs-trend-dip/**"
+      - ".github/workflows/cuy-bytex-strategy-validate.yml"
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Environment
+        run: |
+          dotnet --info | head -20
+          git rev-parse HEAD
+      - name: Dump node catalog, schema and built-in examples (ground truth for fixing strategy.json)
+        continue-on-error: true
+        run: |
+          mkdir -p validation-output/documents
+          dotnet run -c Release --project src/Bytex.Cli -- documents --help > validation-output/documents-help.txt 2>&1 || true
+          dotnet run -c Release --project src/Bytex.Cli -- documents catalog > validation-output/node-catalog.txt 2>&1 || true
+          dotnet run -c Release --project src/Bytex.Cli -- documents schema > validation-output/document-schema.json 2>&1 || true
+          dotnet run -c Release --project src/Bytex.Cli -- documents examples --out ./validation-output/documents || true
+          ls -la validation-output validation-output/documents || true
+      - name: Validate IBS trend-dip strategy document
+        run: |
+          dotnet run -c Release --project src/Bytex.Cli -- documents validate \
+            --document examples/community/raynunox-ibs-trend-dip/strategy.json \
+            2>&1 | tee validation-output/validate-ibs.txt
+      - name: Reference logic tests (Python)
+        run: |
+          python3 -m unittest discover -s examples/community/raynunox-ibs-trend-dip/reference -v
+      - name: Upload validation output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bytex-strategy-validation
+          path: validation-output/
+          if-no-files-found: ignore
