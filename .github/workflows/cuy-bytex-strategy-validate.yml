@@ -99,16 +99,16 @@ jobs:
           --catalog ./catalog
       - name: Backtest IBS trend-dip on real 2025 data
         run: |
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-ibs-trend-dip/backtest.json | tee examples/community/raynunox-ibs-trend-dip/backtest-summary.json
-          ls -la backtest-output/
-          cp backtest-output/result.json examples/community/raynunox-ibs-trend-dip/result.json
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-ibs-trend-dip/backtest.json | tee examples/community/raynunox-ibs-trend-dip/backtest-summary.txt
+          find examples/community -maxdepth 3 -path '*backtest-output*' -print/
+          cp examples/community/raynunox-ibs-trend-dip/backtest-output/result.json examples/community/raynunox-ibs-trend-dip/result.json
       - name: Backtest Donchian breakout on same real 2025 data
         run: |
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-donchian-breakout/backtest.json | tee examples/community/raynunox-donchian-breakout/backtest-summary.json
-          ls -la backtest-output/
-          cp backtest-output/result.json examples/community/raynunox-donchian-breakout/result.json
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-donchian-breakout/backtest.json | tee examples/community/raynunox-donchian-breakout/backtest-summary.txt
+          find examples/community -maxdepth 3 -path '*backtest-output*' -print/
+          cp examples/community/raynunox-donchian-breakout/backtest-output/result.json examples/community/raynunox-donchian-breakout/result.json
           cp examples/community/raynunox-ibs-trend-dip/data-checksums.txt examples/community/raynunox-donchian-breakout/data-checksums.txt
-          cat examples/community/raynunox-donchian-breakout/backtest-summary.json
+          cat examples/community/raynunox-donchian-breakout/backtest-summary.txt
       - name: Upload backtest artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -116,10 +116,10 @@ jobs:
           name: bytex-backtest-results
           path: |
             examples/community/raynunox-ibs-trend-dip/result.json
-            examples/community/raynunox-ibs-trend-dip/backtest-summary.json
+            examples/community/raynunox-ibs-trend-dip/backtest-summary.txt
             examples/community/raynunox-ibs-trend-dip/data-checksums.txt
             examples/community/raynunox-donchian-breakout/result.json
-            examples/community/raynunox-donchian-breakout/backtest-summary.json
+            examples/community/raynunox-donchian-breakout/backtest-summary.txt
             examples/community/raynunox-donchian-breakout/data-checksums.txt
           if-no-files-found: ignore
       - name: Commit results back to fork branch
@@ -127,7 +127,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add examples/community/raynunox-ibs-trend-dip/result.json examples/community/raynunox-ibs-trend-dip/backtest-summary.json examples/community/raynunox-ibs-trend-dip/data-checksums.txt examples/community/raynunox-donchian-breakout/result.json examples/community/raynunox-donchian-breakout/backtest-summary.json examples/community/raynunox-donchian-breakout/data-checksums.txt
+          git add examples/community/raynunox-ibs-trend-dip/result.json examples/community/raynunox-ibs-trend-dip/backtest-summary.txt examples/community/raynunox-ibs-trend-dip/data-checksums.txt examples/community/raynunox-donchian-breakout/result.json examples/community/raynunox-donchian-breakout/backtest-summary.txt examples/community/raynunox-donchian-breakout/data-checksums.txt
           if git diff --cached --quiet; then echo "No result changes."; exit 0; fi
           git commit -m "Record 2025 backtest results [skip ci]"
           git push origin HEAD:cuy/ibs-trend-dip-validate
