@@ -24,7 +24,7 @@ near its high again, when the trend breaks, or when time runs out.
 - Exit signal at bar close: `IBS >= 0.80`, or `close < EMA(50)`, or 10 bars
   held (`risk.exit` time stop). Fill at next bar open.
 - Protective stop: `entry - 1 x ATR(14)` (`risk.exit`, anchor `entry`,
-  ATR offset 2), checked intrabar (`barExecution: ohlcPath` in
+  ATR offset 1), checked intrabar (`barExecution: ohlcPath` in
   `backtest.json`).
 - Sizing: 25% of cash per position (`percentOfBalance` 25 in
   `strategy.json`). Engine backtest starting balance: 100,000 USDT.
