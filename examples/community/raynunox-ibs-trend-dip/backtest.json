@@ -10,8 +10,8 @@
     {
       "providerId": "bytex.document",
       "name": "ibs-trend-dip",
-      "payload": { "documentPath": "./strategy.json" }
+      "payload": { "documentPath": "examples/community/raynunox-ibs-trend-dip/strategy.json" }
     }
   ],
-  "outputDirectory": "./backtest-output"
+  "outputDirectory": "examples/community/raynunox-ibs-trend-dip/backtest-output"
 }
