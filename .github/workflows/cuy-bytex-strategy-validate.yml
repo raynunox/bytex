@@ -82,9 +82,12 @@ jobs:
               writer.writerow(["time", "open", "high", "low", "close", "volume"])
               for r in rows:
                   writer.writerow([datetime.fromtimestamp(int(r[0]) / 1_000_000, tz=timezone.utc).isoformat().replace("+00:00", "Z"), r[1], r[2], r[3], r[4], r[5]])
-      - name: Fetch instruments and import candles into catalog
+      - name: Add instrument and import candles into catalog
         run: |
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog fetch-instruments --path ./catalog --venue BINANCE --quote USDT
+          cat > instrument.json <<'JSON'
+          {"id":"BTCUSDT","venue":"BINANCE","marketType":"spot","baseAsset":"BTC","quoteAsset":"USDT","status":"trading","pricePrecision":2,"quantityPrecision":5,"tickSize":"0.01","stepSize":"0.00001","minQty":"0.00001","minNotional":"5"}
+          JSON
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog add-instrument --path ./catalog --file instrument.json
           dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog import-csv --path ./catalog --file btcusdt-4h-2025.csv --kind bars --instrument bx-market:v2/BINANCE/BTCUSDT --candle-series bx-candle:v2/BINANCE/BTCUSDT/hour/4/last/provider
           dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog series --path ./catalog
       - name: Validate strategy against catalog
