@@ -1,0 +1,14 @@
+{
+  "name": "Donchian Breakout 2025 backtest",
+  "strategyFile": "strategy.json",
+  "symbol": "BTCUSDT",
+  "timeframe": "4h",
+  "start": "2025-01-01T00:00:00Z",
+  "end": "2025-12-31T20:00:00Z",
+  "initialBalance": 10000,
+  "quoteCurrency": "USDT",
+  "feeRate": 0.001,
+  "slippageBps": 5,
+  "dataSource": "Binance public monthly spot klines (data.binance.vision), pinned monthly archives BTCUSDT-4h-2025-01..2025-12 with SHA256 verification in CI. Same pinned 2025 BTCUSDT 4h dataset as raynunox-ibs-trend-dip.",
+  "notes": "Real historical data only; no synthetic candles. A negative or weak result is recorded as-is in result.json and README.md; thresholds were fixed before this run and were not tuned after seeing the result."
+}
