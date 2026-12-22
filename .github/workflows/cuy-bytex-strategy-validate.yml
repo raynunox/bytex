@@ -101,12 +101,12 @@ jobs:
         run: |
           dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-ibs-trend-dip/backtest.json | tee examples/community/raynunox-ibs-trend-dip/backtest-summary.txt
           find examples/community -maxdepth 3 -path '*backtest-output*' -print
-          cp examples/community/raynunox-ibs-trend-dip/backtest-output/result.json examples/community/raynunox-ibs-trend-dip/result.json
+          cp examples/community/raynunox-ibs-trend-dip/backtest-output/*/result.json examples/community/raynunox-ibs-trend-dip/result.json
       - name: Backtest Donchian breakout on same real 2025 data
         run: |
           dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-donchian-breakout/backtest.json | tee examples/community/raynunox-donchian-breakout/backtest-summary.txt
           find examples/community -maxdepth 3 -path '*backtest-output*' -print
-          cp examples/community/raynunox-donchian-breakout/backtest-output/result.json examples/community/raynunox-donchian-breakout/result.json
+          cp examples/community/raynunox-donchian-breakout/backtest-output/*/result.json examples/community/raynunox-donchian-breakout/result.json
           cp examples/community/raynunox-ibs-trend-dip/data-checksums.txt examples/community/raynunox-donchian-breakout/data-checksums.txt
           cat examples/community/raynunox-donchian-breakout/backtest-summary.txt
       - name: Upload backtest artifacts
