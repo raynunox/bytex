@@ -1,14 +1,17 @@
 {
-  "name": "Donchian Breakout 2025 backtest",
-  "strategyFile": "strategy.json",
-  "symbol": "BTCUSDT",
+  "strategy": "examples/community/raynunox-donchian-breakout/strategy.json",
+  "instrument": "BTCUSDT",
+  "venue": "binance",
+  "marketType": "spot",
   "timeframe": "4h",
-  "start": "2025-01-01T00:00:00Z",
-  "end": "2025-12-31T20:00:00Z",
-  "initialBalance": 10000,
-  "quoteCurrency": "USDT",
-  "feeRate": 0.001,
-  "slippageBps": 5,
-  "dataSource": "Binance public monthly spot klines (data.binance.vision), pinned monthly archives BTCUSDT-4h-2025-01..2025-12 with SHA256 verification in CI. Same pinned 2025 BTCUSDT 4h dataset as raynunox-ibs-trend-dip.",
-  "notes": "Real historical data only; no synthetic candles. A negative or weak result is recorded as-is in result.json and README.md; thresholds were fixed before this run and were not tuned after seeing the result."
+  "from": "2025-01-01T00:00:00Z",
+  "to": "2026-01-01T00:00:00Z",
+  "initialBalance": "100000",
+  "baseCurrency": "USDT",
+  "data": {
+    "source": "binance-public-data",
+    "urlTemplate": "https://data.binance.vision/data/spot/monthly/klines/BTCUSDT/4h/BTCUSDT-4h-{yyyy}-{MM}.zip",
+    "months": "2025-01..2025-12",
+    "note": "Real Binance spot klines; CI downloads, verifies SHA256 against the pinned checksums in the fork workflow, converts CSV to JSONL candles, imports into the Bytex catalog, then runs this backtest. Same pinned dataset as raynunox-ibs-trend-dip. No synthetic candles. Thresholds fixed before this run and not tuned after seeing the result."
+  }
 }
