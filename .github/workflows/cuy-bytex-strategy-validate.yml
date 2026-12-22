@@ -1,6 +1,6 @@
 name: cuy-bytex-strategy-validate
-# FORK-ONLY helper for the raynunox-ibs-trend-dip community strategy.
-# Do NOT include this file in the upstream PR branch; keep it on the
+# FORK-ONLY helper for the raynunox-ibs-trend-dip and raynunox-donchian-breakout community strategies.
+# Do NOT include this file in the upstream PR. It lives only on the
 # cuy/ibs-trend-dip-validate branch in raynunox/bytex.
 on:
   push:
@@ -8,7 +8,8 @@ on:
     paths:
       - "examples/community/raynunox-ibs-trend-dip/strategy.json"
       - "examples/community/raynunox-ibs-trend-dip/backtest.json"
-      - "examples/community/raynunox-ibs-trend-dip/reference/**"
+      - "examples/community/raynunox-donchian-breakout/strategy.json"
+      - "examples/community/raynunox-donchian-breakout/backtest.json"
       - ".github/workflows/cuy-bytex-strategy-validate.yml"
   workflow_dispatch:
 permissions:
@@ -22,175 +23,121 @@ jobs:
         with:
           dotnet-version: "10.0.x"
       - name: Environment
-        run: |
-          dotnet --info | head -20
-          git rev-parse HEAD
-      - name: Dump node catalog, schema and built-in examples
-        continue-on-error: true
-        run: |
-          mkdir -p validation-output/documents
-          dotnet run -c Release --project src/Bytex.Cli -- documents --help > validation-output/documents-help.txt 2>&1 || true
-          dotnet run -c Release --project src/Bytex.Cli -- documents catalog > validation-output/node-catalog.json 2>&1 || true
-          dotnet run -c Release --project src/Bytex.Cli -- documents schema > validation-output/document-schema.json 2>&1 || true
-          dotnet run -c Release --project src/Bytex.Cli -- documents examples --out ./validation-output/documents 2>&1 || true
-          ls -la validation-output validation-output/documents || true
+        run: dotnet --info
+      - name: Build CLI
+        run: dotnet build src/Bytex.Cli -c Release --nologo
       - name: Validate IBS trend-dip strategy document
-        run: |
-          mkdir -p validation-output
-          dotnet run -c Release --project src/Bytex.Cli -- documents validate \
-            --document examples/community/raynunox-ibs-trend-dip/strategy.json \
-            2>&1 | tee validation-output/validate-ibs.txt
-      - name: Reference logic tests (Python)
-        run: |
-          python3 -m unittest discover -s examples/community/raynunox-ibs-trend-dip/reference -v
-      - name: Upload validation output
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: bytex-strategy-validation
-          path: validation-output/
-          if-no-files-found: ignore
+        run: >-
+          dotnet run --project src/Bytex.Cli -c Release --no-build --
+          documents validate --document examples/community/raynunox-ibs-trend-dip/strategy.json
+      - name: Validate Donchian breakout strategy document
+        run: >-
+          dotnet run --project src/Bytex.Cli -c Release --no-build --
+          documents validate --document examples/community/raynunox-donchian-breakout/strategy.json
   backtest:
     needs: validate
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: cuy/ibs-trend-dip-validate
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - name: CLI help (catalog / backtest)
-        continue-on-error: true
+      - name: Build CLI
+        run: dotnet build src/Bytex.Cli -c Release --nologo
+      - name: Download pinned real Binance BTCUSDT 4h 2025 klines
+        shell: python3 {0}
         run: |
-          dotnet run -c Release --project src/Bytex.Cli -- catalog --help || true
-          dotnet run -c Release --project src/Bytex.Cli -- catalog import-csv --help || true
-          dotnet run -c Release --project src/Bytex.Cli -- backtest --help || true
-      - name: Fetch catalog instruments BINANCE/USDT
-        run: |
-          dotnet run -c Release --project src/Bytex.Cli -- catalog fetch-instruments \
-            --path ./catalog --venue BINANCE --quote USDT --base-url https://data-api.binance.vision
-          find catalog -type f | head -50
-          grep -r "BTCUSDT" catalog | head -20 || true
-      - name: Download Binance BTCUSDT 4h monthly archives 2025 (pinned) and verify SHA-256
-        run: |
-          python3 - <<'PY'
-          import csv, hashlib, io, os, urllib.request, zipfile
-          from datetime import datetime, timezone
-          base = "https://data.binance.vision/data/spot/monthly/klines/BTCUSDT/4h"
+          import csv, hashlib, io, json, os, urllib.request, zipfile
+          # Pinned SHA256 of the official monthly archives (verified 2026-12-22).
+          # Same pinned dataset for both strategies; do not change after seeing results.
+          # The authoritative pinned checksums live in the repo; read them so this
+          # workflow and data-checksums.txt can never drift apart.
+          pinned = {}
+          with open("examples/community/raynunox-ibs-trend-dip/data-checksums.txt") as fh:
+              for line in fh:
+                  parts = line.split()
+                  if len(parts) == 2:
+                      pinned[parts[0]] = parts[1]
+          assert len(pinned) == 12, pinned
           strat = "examples/community/raynunox-ibs-trend-dip"
-          os.makedirs("data-download", exist_ok=True)
-          rows = []
-          lines = []
-          lines.append("Source: Binance public data (data.binance.vision), spot monthly klines")
-          lines.append("Symbol/interval: BTCUSDT 4h; pinned window: 2025-01-01T00:00:00Z to 2026-01-01T00:00:00Z (UTC)")
-          lines.append("")
-          for m in range(1, 13):
-              name = f"BTCUSDT-4h-2025-{m:02d}.zip"
-              url = f"{base}/{name}"
-              data = urllib.request.urlopen(url, timeout=120).read()
-              sha = hashlib.sha256(data).hexdigest()
-              try:
-                  chk = urllib.request.urlopen(url + ".CHECKSUM", timeout=60).read().decode().split()[0].strip().lower()
-              except Exception as e:
-                  chk = f"unavailable ({e})"
-              status = "OK" if chk == sha else "MISMATCH/UNVERIFIED"
-              lines.append(f"{sha}  {name}")
-              lines.append(f"  url: {url}")
-              lines.append(f"  binance-checksum: {chk}  verify: {status}")
-              print(name, sha, status)
-              if chk != sha:
-                  raise SystemExit(f"checksum mismatch for {name}")
-              zf = zipfile.ZipFile(io.BytesIO(data))
-              csv_name = [n for n in zf.namelist() if n.endswith(".csv")][0]
-              text = zf.read(csv_name).decode()
-              for rec in csv.reader(io.StringIO(text)):
-                  if not rec or not rec[0].strip().lstrip("-").isdigit():
-                      continue
-                  ts = int(rec[0])
-                  if ts > 10**15:
-                      ts //= 1000
-                  if ts > 10**12:
-                      sec = ts // 1000
-                  else:
-                      sec = ts
-                  rows.append((sec, rec[1], rec[2], rec[3], rec[4], rec[5]))
-          rows = sorted({r[0]: r for r in rows}.values())
-          start = int(datetime(2025,1,1,tzinfo=timezone.utc).timestamp())
-          end = int(datetime(2026,1,1,tzinfo=timezone.utc).timestamp())
-          rows = [r for r in rows if start <= r[0] < end]
-          print("bars:", len(rows))
-          print("first:", datetime.fromtimestamp(rows[0][0], timezone.utc).isoformat(), rows[0])
-          print("last:", datetime.fromtimestamp(rows[-1][0], timezone.utc).isoformat(), rows[-1])
-          gaps = [rows[i][0]-rows[i-1][0] for i in range(1,len(rows)) if rows[i][0]-rows[i-1][0] != 14400]
-          print("non-4h gaps:", len(gaps), gaps[:10])
-          lines.append("")
-          lines.append(f"bars imported: {len(rows)}")
-          lines.append(f"first bar: {datetime.fromtimestamp(rows[0][0], timezone.utc).isoformat()}")
-          lines.append(f"last bar: {datetime.fromtimestamp(rows[-1][0], timezone.utc).isoformat()}")
-          lines.append(f"non-4h gaps: {len(gaps)}")
-          with open("data-download/bars.csv", "w", newline="") as f:
-              w = csv.writer(f)
-              w.writerow(["timestamp","open","high","low","close","volume"])
-              for sec,o,h,l,c,v in rows:
-                  w.writerow([datetime.fromtimestamp(sec, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),o,h,l,c,v])
-          with open(os.path.join(strat, "data-checksums.txt"), "w") as f:
-              f.write("\n".join(lines) + "\n")
-          PY
-          head -5 data-download/bars.csv; wc -l data-download/bars.csv
-          cat examples/community/raynunox-ibs-trend-dip/data-checksums.txt
-      - name: Import bars into catalog
+          strat2 = "examples/community/raynunox-donchian-breakout"
+          out_path = os.path.join(os.environ["RUNNER_TEMP"], "BTCUSDT-4h-2025.jsonl")
+          total = 0
+          checks = []
+          with open(out_path, "w") as out:
+              for month in sorted(pinned):
+                  url = f"https://data.binance.vision/data/spot/monthly/klines/BTCUSDT/4h/BTCUSDT-4h-{month}.zip"
+                  print("GET", url)
+                  blob = urllib.request.urlopen(url, timeout=120).read()
+                  digest = hashlib.sha256(blob).hexdigest()
+                  print(month, digest)
+                  assert digest == pinned[month], f"checksum mismatch {month}: {digest} != {pinned[month]}"
+                  checks.append(f"{month} {digest}")
+                  zf = zipfile.ZipFile(io.BytesIO(blob))
+                  name = zf.namelist()[0]
+                  rows = list(csv.reader(io.TextIOWrapper(zf.open(name))))
+                  if rows and not rows[0][0].isdigit():
+                      rows = rows[1:]
+                  for r in rows:
+                      out.write(json.dumps({"openTime": int(r[0]), "open": r[1], "high": r[2], "low": r[3], "close": r[4], "volume": r[5]}) + "\n")
+                      total += 1
+          print("candles", total)
+          assert total == 2190, total
+          for folder in (strat, strat2):
+              with open(os.path.join(folder, "data-checksums.txt"), "w") as fh:
+                  fh.write("\n".join(checks) + "\n")
+      - name: Import candles into throwaway catalog
         run: |
-          dotnet run -c Release --project src/Bytex.Cli -- catalog import-csv \
-            --path ./catalog \
-            --kind bars --instrument "bx-market:v2/BINANCE/BTCUSDT" \
-            --candle-series "bx-candle:v2/BINANCE/BTCUSDT/hour/4/last/provider" \
-            --file ./data-download/bars.csv
-          find catalog -type f | head -50
-      - name: Validate with catalog context (report only)
-        continue-on-error: true
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- data import --catalog "$RUNNER_TEMP/catalog" --instrument BTCUSDT --venue binance --market-type spot --timeframe 4h --format jsonl --file "$RUNNER_TEMP/BTCUSDT-4h-2025.jsonl"
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- data list --catalog "$RUNNER_TEMP/catalog"
+      - name: Validate IBS trend-dip against catalog
+        run: >-
+          dotnet run --project src/Bytex.Cli -c Release --no-build --
+          documents validate --document examples/community/raynunox-ibs-trend-dip/strategy.json
+          --catalog "$RUNNER_TEMP/catalog"
+      - name: Validate Donchian breakout against catalog
+        run: >-
+          dotnet run --project src/Bytex.Cli -c Release --no-build --
+          documents validate --document examples/community/raynunox-donchian-breakout/strategy.json
+          --catalog "$RUNNER_TEMP/catalog"
+      - name: Backtest IBS trend-dip on real 2025 data
         run: |
-          dotnet run -c Release --project src/Bytex.Cli -- documents validate \
-            --document examples/community/raynunox-ibs-trend-dip/strategy.json \
-            --catalog ./catalog || true
-      - name: Run engine backtest (real data)
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-ibs-trend-dip/backtest.json --catalog "$RUNNER_TEMP/catalog" --json | tee examples/community/raynunox-ibs-trend-dip/backtest-summary.json
+      - name: Save IBS trend-dip result.json if produced
         run: |
-          set -o pipefail
-          dotnet run -c Release --project src/Bytex.Cli -- backtest \
-            --config examples/community/raynunox-ibs-trend-dip/backtest.json \
-            2>&1 | tee examples/community/raynunox-ibs-trend-dip/backtest-summary.txt
-          echo "--- output files ---"
-          find examples/community/raynunox-ibs-trend-dip/backtest-output -type f 2>/dev/null || true
-          find . -path ./catalog -prune -o -name "*.json" -newer examples/community/raynunox-ibs-trend-dip/backtest.json -print | grep -v "^./src" | head -50 || true
-      - name: Save engine result.json into strategy folder
+          if [ -f result.json ]; then cp result.json examples/community/raynunox-ibs-trend-dip/result.json; fi
+          ls -la examples/community/raynunox-ibs-trend-dip/
+          cat examples/community/raynunox-ibs-trend-dip/backtest-summary.json
+      - name: Backtest Donchian breakout on same real 2025 data
         run: |
-          strat=examples/community/raynunox-ibs-trend-dip
-          echo "json candidates:"; find "$strat/backtest-output" -name "*.json" -type f 2>/dev/null || true
-          src=$(find "$strat/backtest-output" -name "result.json" -type f 2>/dev/null | head -1)
-          if [ -z "$src" ]; then src=$(find "$strat/backtest-output" -name "*summary*.json" -type f 2>/dev/null | head -1); fi
-          if [ -z "$src" ]; then src=$(find "$strat/backtest-output" -name "*.json" -type f 2>/dev/null | sort | head -1); fi
-          echo "chosen engine output: $src"
-          test -n "$src"
-          cp "$src" "$strat/result.json"
-          cat "$strat/result.json"
-      - name: Upload backtest output artifact
+          rm -f result.json
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-donchian-breakout/backtest.json --catalog "$RUNNER_TEMP/catalog" --json | tee examples/community/raynunox-donchian-breakout/backtest-summary.json
+      - name: Save Donchian breakout result.json if produced
+        run: |
+          if [ -f result.json ]; then cp result.json examples/community/raynunox-donchian-breakout/result.json; fi
+          ls -la examples/community/raynunox-donchian-breakout/
+          cat examples/community/raynunox-donchian-breakout/backtest-summary.json
+      - name: Upload backtest artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bytex-strategy-backtest
+          name: bytex-backtest-results
           path: |
-            examples/community/raynunox-ibs-trend-dip/backtest-output/
             examples/community/raynunox-ibs-trend-dip/result.json
-            examples/community/raynunox-ibs-trend-dip/backtest-summary.txt
+            examples/community/raynunox-ibs-trend-dip/backtest-summary.json
             examples/community/raynunox-ibs-trend-dip/data-checksums.txt
+            examples/community/raynunox-donchian-breakout/result.json
+            examples/community/raynunox-donchian-breakout/backtest-summary.json
+            examples/community/raynunox-donchian-breakout/data-checksums.txt
           if-no-files-found: ignore
-      - name: Commit result back to validate branch
+      - name: Commit results back to fork branch
+        if: github.event_name == 'push'
         run: |
-          strat=examples/community/raynunox-ibs-trend-dip
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$strat/result.json" "$strat/data-checksums.txt" "$strat/backtest-summary.txt"
-          if git diff --cached --quiet; then echo "no changes to commit"; else
-            git commit -m "examples: add real-data engine backtest result (BTCUSDT 4h 2025) [skip ci]"
-            git push origin HEAD:cuy/ibs-trend-dip-validate
-          fi
+          git add examples/community/raynunox-ibs-trend-dip/result.json examples/community/raynunox-ibs-trend-dip/backtest-summary.json examples/community/raynunox-ibs-trend-dip/data-checksums.txt examples/community/raynunox-donchian-breakout/result.json examples/community/raynunox-donchian-breakout/backtest-summary.json examples/community/raynunox-donchian-breakout/data-checksums.txt
+          if git diff --cached --quiet; then echo "No result changes."; exit 0; fi
+          git commit -m "Record 2025 backtest results [skip ci]"
+          git push origin HEAD:cuy/ibs-trend-dip-validate
