@@ -69,7 +69,7 @@ jobs:
       - name: Fetch catalog instruments BINANCE/USDT
         run: |
           dotnet run -c Release --project src/Bytex.Cli -- catalog fetch-instruments \
-            --path ./catalog --venue BINANCE --quote USDT
+            --path ./catalog --venue BINANCE --quote USDT --base-url https://data-api.binance.vision
           find catalog -type f | head -50
           grep -r "BTCUSDT" catalog | head -20 || true
       - name: Download Binance BTCUSDT 4h monthly archives 2025 (pinned) and verify SHA-256
