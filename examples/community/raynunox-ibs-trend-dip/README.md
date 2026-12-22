@@ -23,7 +23,7 @@ near its high again, when the trend breaks, or when time runs out.
   Fill at next bar open (no lookahead).
 - Exit signal at bar close: `IBS >= 0.80`, or `close < EMA(50)`, or 10 bars
   held (`risk.exit` time stop). Fill at next bar open.
-- Protective stop: `entry - 2 x ATR(14)` (`risk.exit`, anchor `entry`,
+- Protective stop: `entry - 1 x ATR(14)` (`risk.exit`, anchor `entry`,
   ATR offset 2), checked intrabar (`barExecution: ohlcPath` in
   `backtest.json`).
 - Sizing: 25% of cash per position (`percentOfBalance` 25 in
@@ -160,3 +160,18 @@ implementation. The synthetic numbers above are real output of the included
 code on synthetic data. Validation and the real-data engine backtest were
 run for real; their actual output (including the negative result) is
 recorded above and in `result.json` / `backtest-summary.txt`.
+
+
+## Revision: protective stop tightened 2xATR -> 1xATR (2026-12-22)
+
+One principled exit change only: in `strategy.json` (`risk.exit` protective stop), the ATR offset was tightened from `"value": "2"` to `"value": "1"` to cut losses faster, after the original real-data result above (-23.82%, avg loss 3.87x avg win, 19.8% win rate). Entry rules are unchanged and no thresholds were tuned.
+
+Re-run once via the validate + real-data backtest workflow (run 51063485843, both jobs succeeded) on the same real BTCUSDT 4h 2025 data (2,190 bars). Revised result, verbatim from `result.json`:
+
+- Return: **-22.4700862423500%** (ending balance 77529.91375765 from 100000, realized PnL -22470.08624235, commissions 5414.77433775)
+- Positions: 124 (21 winners, 103 losers), win rate 0.16935483870967742 (16.9%)
+- Average winner 70.1217160576767, average loser -232.45283772604175 (avg loss ~3.31x avg win)
+- Largest winner 250.41026993, largest loser -784.36180474
+- Max drawdown 22470.08624235 (22.4700862423500%), Sharpe -6.326585474984237, Sortino -5.989642124391811, profit factor 0.0615034892913463, expectancy -181.2103729221774
+
+Honest read: tightening the stop only slightly reduced the loss (-23.82% -> -22.47%) and the average loss, while the win rate fell (19.8% -> 16.9%). The strategy remains clearly negative on real data; this revision does not make it profitable. The original -23.82% result above stays recorded as-is.
