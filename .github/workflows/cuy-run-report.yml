@@ -1,0 +1,26 @@
+name: cuy-run-report
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/cuy-run-report.yml']
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+          with:
+          dotnet-version: '10.0.x'
+      - name: Environment
+          run: |
+          uname -a
+          dotnet --info
+      - name: Build
+          run: dotnet build
+      - name: Backtest EMA cross
+          run: dotnet run --project examples/Bytex.Examples -- backtest-ema-cross
+      - name: Live venue check
+          env:
+          BYTEX_LIVE_VENUE_TESTS: '1'
+        run: dotnet test tests/Bytex.Adapters.Tests --filter "FullyQualifiedName~Live"
+        
