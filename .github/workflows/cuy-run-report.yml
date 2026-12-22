@@ -9,18 +9,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
-          with:
+        with:
           dotnet-version: '10.0.x'
       - name: Environment
-          run: |
+        run: |
           uname -a
           dotnet --info
       - name: Build
-          run: dotnet build
+        run: dotnet build
       - name: Backtest EMA cross
-          run: dotnet run --project examples/Bytex.Examples -- backtest-ema-cross
+        run: dotnet run --project examples/Bytex.Examples -- backtest-ema-cross
       - name: Live venue check
-          env:
+        env:
           BYTEX_LIVE_VENUE_TESTS: '1'
         run: dotnet test tests/Bytex.Adapters.Tests --filter "FullyQualifiedName~Live"
         
