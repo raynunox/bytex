@@ -89,7 +89,7 @@ jobs:
               writer = csv.writer(fh)
               writer.writerow(["time", "open", "high", "low", "close", "volume"])
               for r in rows:
-                  writer.writerow([datetime.fromtimestamp(int(r[0]) / 1000, tz=timezone.utc).isoformat().replace("+00:00", "Z"), r[1], r[2], r[3], r[4], r[5]])
+                  writer.writerow([datetime.fromtimestamp(int(r[0]) / 1_000_000, tz=timezone.utc).isoformat().replace("+00:00", "Z"), r[1], r[2], r[3], r[4], r[5]])
       - name: Import candles into throwaway catalog
         run: |
           dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog import-csv --catalog "$RUNNER_TEMP/catalog" --file btcusdt-4h-2025.csv --instrument BTCUSDT --venue BINANCE --price-type last --aggregation hour --step 4
