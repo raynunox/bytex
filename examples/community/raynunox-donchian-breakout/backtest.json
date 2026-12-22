@@ -1,20 +1,19 @@
 {
-  "document": "examples/community/raynunox-donchian-breakout/strategy.json",
+  "strategy": "examples/community/raynunox-donchian-breakout/strategy.json",
+  "instrument": "BTCUSDT",
+  "venue": "binance",
+  "marketType": "spot",
+  "timeframe": "4h",
+  "from": "2025-01-01T00:00:00Z",
+  "to": "2026-01-01T00:00:00Z",
+  "initialCash": "100000",
+  "baseCurrency": "USDT",
+  "feeRateBps": "10",
+  "slippageBps": "5",
   "data": {
     "source": "binance-public-data",
-    "symbol": "BTCUSDT",
-    "interval": "4h",
-    "months": ["2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12"],
     "urlTemplate": "https://data.binance.vision/data/spot/monthly/klines/BTCUSDT/4h/BTCUSDT-4h-{yyyy}-{MM}.zip",
-    "candles": 2190,
-    "note": "Same pinned 2025 BTCUSDT 4h dataset as raynunox-ibs-trend-dip; see data-checksums.txt. Thresholds fixed before this run and not tuned after seeing the result."
-  },
-  "backtest": {
-    "from": "2025-01-01T00:00:00Z",
-    "to": "2026-01-01T00:00:00Z",
-    "initialCash": "100000",
-    "baseCurrency": "USDT",
-    "feeRateBps": "10",
-    "slippageBps": "5"
+    "months": "2025-01..2025-12",
+    "note": "Real Binance spot klines, 2190 candles. CI downloads, verifies SHA256 against the pinned checksums (data-checksums.txt, same pinned dataset as raynunox-ibs-trend-dip), converts CSV, imports into a throwaway catalog, validates, then runs this backtest. Thresholds fixed before this run and not tuned after seeing the result."
   }
 }
