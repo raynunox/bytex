@@ -49,7 +49,8 @@ jobs:
       - name: Download pinned real Binance BTCUSDT 4h 2025 klines
         shell: python3 {0}
         run: |
-          import hashlib, os, re, urllib.request
+          import csv, hashlib, io, os, re, urllib.request, zipfile
+          from datetime import datetime, timezone
           # Pinned SHA256 of the official monthly archives, read from the repo so
           # this workflow and data-checksums.txt can never drift apart. Same pinned
           # dataset for both strategies; do not change after seeing results.
@@ -60,23 +61,14 @@ jobs:
                   if len(parts) == 2 and len(parts[0]) == 64:
                       pinned[re.search(r"(2025-\d{2})", parts[1]).group(1)] = parts[0]
           assert len(pinned) == 12, pinned
-          os.makedirs("data-raw", exist_ok=True)
+          rows = []
           for month in sorted(pinned):
               url = f"https://data.binance.vision/data/spot/monthly/klines/BTCUSDT/4h/BTCUSDT-4h-{month}.zip"
               blob = urllib.request.urlopen(url, timeout=120).read()
               digest = hashlib.sha256(blob).hexdigest()
               print(month, digest)
               assert digest == pinned[month], f"checksum mismatch {month}"
-              with open(f"data-raw/BTCUSDT-4h-{month}.zip", "wb") as fh:
-                  fh.write(blob)
-      - name: Convert klines to catalog CSV
-        shell: python3 {0}
-        run: |
-          import csv, glob, io, zipfile
-          from datetime import datetime, timezone
-          rows = []
-          for path in sorted(glob.glob("data-raw/*.zip")):
-              zf = zipfile.ZipFile(path)
+              zf = zipfile.ZipFile(io.BytesIO(blob))
               name = zf.namelist()[0]
               data = list(csv.reader(io.TextIOWrapper(zf.open(name))))
               if data and not data[0][0].isdigit():
@@ -92,8 +84,8 @@ jobs:
                   writer.writerow([datetime.fromtimestamp(int(r[0]) / 1_000_000, tz=timezone.utc).isoformat().replace("+00:00", "Z"), r[1], r[2], r[3], r[4], r[5]])
       - name: Import candles into throwaway catalog
         run: |
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog import-csv --catalog "$RUNNER_TEMP/catalog" --file btcusdt-4h-2025.csv --instrument BTCUSDT --venue BINANCE --price-type last --aggregation hour --step 4
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog series --catalog "$RUNNER_TEMP/catalog"
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog import-csv --path "$RUNNER_TEMP/catalog" --file btcusdt-4h-2025.csv --kind bars --instrument bx-market:v2/BINANCE/BTCUSDT --candle-series bx-candle:v2/BINANCE/BTCUSDT/hour/4/last/provider
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog series --path "$RUNNER_TEMP/catalog"
       - name: Validate strategy against catalog
         run: >-
           dotnet run --project src/Bytex.Cli -c Release --no-build --
