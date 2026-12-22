@@ -26,7 +26,7 @@
     { "id": "exitSignal", "type": "cond.any", "params": {} },
     { "id": "maxPositions", "type": "risk.maxPositions", "params": { "max": 1 } },
     { "id": "buy", "type": "act.order", "params": { "side": "buy", "orderType": "market", "onlyWhenFlat": true, "sizing": { "mode": "percentOfBalance", "value": "25" } } },
-    { "id": "protect", "type": "risk.exit", "params": { "stop": { "anchor": "entry", "offset": { "unit": "atr", "value": "2" } }, "target": { "unit": "none", "value": "0" }, "timeStopBars": 10 } },
+    { "id": "protect", "type": "risk.exit", "params": { "stop": { "anchor": "entry", "offset": { "unit": "atr", "value": "1" } }, "target": { "unit": "none", "value": "0" }, "timeStopBars": 10 } },
     { "id": "close", "type": "act.close", "params": {} }
   ],
   "edges": [
