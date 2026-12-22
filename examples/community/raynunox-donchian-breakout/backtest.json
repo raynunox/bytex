@@ -1,15 +1,21 @@
 {
-  "strategy": "examples/community/raynunox-donchian-breakout/strategy.json",
-  "instrument": "BTCUSDT",
-  "venue": "binance",
-  "marketType": "spot",
-  "timeframe": "4h",
-  "from": "2025-01-01T00:00:00Z",
-  "to": "2026-01-01T00:00:00Z",
-  "initialCash": "100000",
-  "baseCurrency": "USDT",
-  "feeRateBps": "10",
-  "slippageBps": "5",
+  "catalogPath": "./catalog",
+  "document": {
+    "kind": "strategy",
+    "path": "examples/community/raynunox-donchian-breakout/strategy.json"
+  },
+  "output": {
+    "kind": "directory",
+    "path": "./backtest-output"
+  },
+  "backtest": {
+    "from": "2025-01-01T00:00:00Z",
+    "to": "2026-01-01T00:00:00Z",
+    "initialCash": "100000",
+    "baseCurrency": "USDT",
+    "feeRateBps": "10",
+    "slippageBps": "5"
+  },
   "data": {
     "source": "binance-public-data",
     "urlTemplate": "https://data.binance.vision/data/spot/monthly/klines/BTCUSDT/4h/BTCUSDT-4h-{yyyy}-{MM}.zip",
