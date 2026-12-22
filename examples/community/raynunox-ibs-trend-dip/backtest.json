@@ -1,21 +1,17 @@
 {
-  "schemaVersion": "2.0",
-  "kind": "Bytex.BacktestConfig",
-  "runId": "ibs-trend-dip-btcusdt-4h-2025",
-  "catalogPath": "../../../catalog",
-  "documentPath": "./strategy.json",
-  "outputPath": "./backtest-output",
-  "venue": "BINANCE",
-  "accountType": "cash",
-  "startingBalances": ["100000 USDT"],
-  "currency": "USDT",
-  "data": {
-    "candleSeries": "bx-candle:v2/BINANCE/BTCUSDT/hour/4/last/provider",
-    "start": "2025-01-01T00:00:00Z",
-    "end": "2026-01-01T00:00:00Z"
-  },
-  "fees": { "maker": 0.001, "taker": 0.001 },
-  "slippage": { "model": "ticks", "ticks": 1 },
-  "seed": 20261222,
-  "notes": "Real-data engine backtest: Binance BTCUSDT spot 4h klines, pinned window 2025-01-01 to 2026-01-01 UTC, imported from Binance public data monthly archives; see data-checksums.txt for source URLs and SHA-256. Long-only, 25% sizing in strategy.json. Slippage model ticks=1 (engine config), fees 0.1% maker/taker."
+  "engine": { "runId": "ibs-trend-dip-btcusdt-4h-2025", "tradingRuntime": { "moduleHostId": "bytex" } },
+  "venues": [
+    { "venue": "BINANCE", "accountType": "cash", "omsType": "netting", "barExecution": "ohlcPath", "startingBalances": ["100000 USDT"] }
+  ],
+  "data": [
+    { "catalogPath": "../../../catalog", "dataKind": "bars", "candleSeries": "bx-candle:v2/BINANCE/BTCUSDT/hour/4/last/provider" }
+  ],
+  "strategies": [
+    {
+      "providerId": "bytex.document",
+      "name": "ibs-trend-dip",
+      "payload": { "documentPath": "./strategy.json" }
+    }
+  ],
+  "outputDirectory": "./backtest-output"
 }
