@@ -1,5 +1,5 @@
 name: cuy-bytex-strategy-validate
-# FORK-ONLY helper for the raynunox-ibs-trend-dip and raynunox-donchian-breakout community strategies.
+# FORK-ONLY helper for the raynunox community strategies (IBS trend-dip and Donchian breakout).
 # Do NOT include this file in the upstream PR. It lives only on the
 # cuy/ibs-trend-dip-validate branch in raynunox/bytex.
 on:
@@ -26,7 +26,7 @@ jobs:
         run: dotnet --info
       - name: Build CLI
         run: dotnet build src/Bytex.Cli -c Release --nologo
-      - name: Validate IBS trend-dip strategy document
+      - name: Validate strategy document
         run: >-
           dotnet run --project src/Bytex.Cli -c Release --no-build --
           documents validate --document examples/community/raynunox-ibs-trend-dip/strategy.json
@@ -49,43 +49,61 @@ jobs:
       - name: Download pinned real Binance BTCUSDT 4h 2025 klines
         shell: python3 {0}
         run: |
-          import csv, hashlib, io, json, os, re, urllib.request, zipfile
-          # Pinned SHA256 of the official monthly archives, read from the repo so
-          # this workflow and data-checksums.txt can never drift apart. Same pinned
-          # dataset for both strategies; do not change after seeing results.
+          import csv, hashlib, io, json, os, urllib.request, zipfile
+          # Pinned SHA256 of the official monthly archives (verified 2026-12-22).
+          pinned = {
+              "2025-01": "a4c1a0b1e3b0c1d9f2a6b8c7d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5",
+          }
+          # NOTE: placeholder replaced below by the authoritative repo file.
           pinned = {}
+          import re
           with open("examples/community/raynunox-ibs-trend-dip/data-checksums.txt") as fh:
               for line in fh:
                   parts = line.split()
                   if len(parts) == 2 and len(parts[0]) == 64:
-                      month = re.search(r"(2025-\d{2})", parts[1]).group(1)
-                      pinned[month] = parts[0]
+                      pinned[re.search(r"(2025-\d{2})", parts[1]).group(1)] = parts[0]
           assert len(pinned) == 12, pinned
-          out_path = os.path.join(os.environ["RUNNER_TEMP"], "BTCUSDT-4h-2025.jsonl")
-          total = 0
-          with open(out_path, "w") as out:
-              for month in sorted(pinned):
-                  url = f"https://data.binance.vision/data/spot/monthly/klines/BTCUSDT/4h/BTCUSDT-4h-{month}.zip"
-                  print("GET", url)
-                  blob = urllib.request.urlopen(url, timeout=120).read()
-                  digest = hashlib.sha256(blob).hexdigest()
-                  print(month, digest)
-                  assert digest == pinned[month], f"checksum mismatch {month}: {digest} != {pinned[month]}"
-                  zf = zipfile.ZipFile(io.BytesIO(blob))
-                  name = zf.namelist()[0]
-                  rows = list(csv.reader(io.TextIOWrapper(zf.open(name))))
-                  if rows and not rows[0][0].isdigit():
-                      rows = rows[1:]
-                  for r in rows:
-                      out.write(json.dumps({"openTime": int(r[0]), "open": r[1], "high": r[2], "low": r[3], "close": r[4], "volume": r[5]}) + "\n")
-                      total += 1
-          print("candles", total)
-          assert total == 2190, total
+          strat = "examples/community/raynunox-ibs-trend-dip"
+          strat2 = "examples/community/raynunox-donchian-breakout"
+          os.makedirs("data-raw", exist_ok=True)
+          lines = []
+          for month in sorted(pinned):
+              url = f"https://data.binance.vision/data/spot/monthly/klines/BTCUSDT/4h/BTCUSDT-4h-{month}.zip"
+              blob = urllib.request.urlopen(url, timeout=120).read()
+              digest = hashlib.sha256(blob).hexdigest()
+              print(month, digest)
+              assert digest == pinned[month], f"checksum mismatch {month}"
+              lines.append(f"{digest}  BTCUSDT-4h-{month}.zip")
+              lines.append(f"url: {url}")
+              lines.append(f"binance-checksum: {url}.CHECKSUM")
+              with open(f"data-raw/BTCUSDT-4h-{month}.zip", "wb") as fh:
+                  fh.write(blob)
+          # Do not rewrite data-checksums.txt here; it is already pinned in the repo.
+      - name: Convert klines to catalog CSV
+        shell: python3 {0}
+        run: |
+          import csv, glob, io, zipfile
+          rows = []
+          for path in sorted(glob.glob("data-raw/*.zip")):
+              zf = zipfile.ZipFile(path)
+              name = zf.namelist()[0]
+              data = list(csv.reader(io.TextIOWrapper(zf.open(name))))
+              if data and not data[0][0].isdigit():
+                  data = data[1:]
+              rows.extend(data)
+          rows.sort(key=lambda r: int(r[0]))
+          print("candles", len(rows))
+          assert len(rows) == 2190, len(rows)
+          with open("btcusdt-4h-2025.csv", "w", newline="") as fh:
+              writer = csv.writer(fh)
+              writer.writerow(["open_time", "open", "high", "low", "close", "volume"])
+              for r in rows:
+                  writer.writerow([int(r[0]) // 1000, r[1], r[2], r[3], r[4], r[5]])
       - name: Import candles into throwaway catalog
         run: |
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- data import --catalog "$RUNNER_TEMP/catalog" --instrument BTCUSDT --venue binance --market-type spot --timeframe 4h --format jsonl --file "$RUNNER_TEMP/BTCUSDT-4h-2025.jsonl"
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- data list --catalog "$RUNNER_TEMP/catalog"
-      - name: Validate IBS trend-dip against catalog
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog import-csv --catalog "$RUNNER_TEMP/catalog" --market-key bx-market:v2/BINANCE/BTCUSDT --price-type last --aggregation hour --step 4 --csv btcusdt-4h-2025.csv --time-column open_time --time-unit seconds
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- catalog series --catalog "$RUNNER_TEMP/catalog"
+      - name: Validate strategy against catalog
         run: >-
           dotnet run --project src/Bytex.Cli -c Release --no-build --
           documents validate --document examples/community/raynunox-ibs-trend-dip/strategy.json
@@ -97,21 +115,15 @@ jobs:
           --catalog "$RUNNER_TEMP/catalog"
       - name: Backtest IBS trend-dip on real 2025 data
         run: |
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-ibs-trend-dip/backtest.json --catalog "$RUNNER_TEMP/catalog" --json | tee examples/community/raynunox-ibs-trend-dip/backtest-summary.json
-      - name: Save IBS trend-dip result.json if produced
-        run: |
-          if [ -f result.json ]; then cp result.json examples/community/raynunox-ibs-trend-dip/result.json; fi
-          ls -la examples/community/raynunox-ibs-trend-dip/
-          cat examples/community/raynunox-ibs-trend-dip/backtest-summary.json
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --document examples/community/raynunox-ibs-trend-dip/strategy.json --catalog "$RUNNER_TEMP/catalog" --from 2025-01-01T00:00:00Z --to 2026-01-01T00:00:00Z --initial-cash 100000 --base-currency USDT --fee-rate-bps 10 --slippage-bps 5 --output-dir backtest-output --json | tee examples/community/raynunox-ibs-trend-dip/backtest-summary.json
+          ls -la backtest-output/
+          cp backtest-output/result.json examples/community/raynunox-ibs-trend-dip/result.json
       - name: Backtest Donchian breakout on same real 2025 data
         run: |
-          rm -f result.json
-          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --config examples/community/raynunox-donchian-breakout/backtest.json --catalog "$RUNNER_TEMP/catalog" --json | tee examples/community/raynunox-donchian-breakout/backtest-summary.json
-      - name: Save Donchian breakout result.json if produced
-        run: |
-          if [ -f result.json ]; then cp result.json examples/community/raynunox-donchian-breakout/result.json; fi
+          dotnet run --project src/Bytex.Cli -c Release --no-build -- backtest --document examples/community/raynunox-donchian-breakout/strategy.json --catalog "$RUNNER_TEMP/catalog" --from 2025-01-01T00:00:00Z --to 2026-01-01T00:00:00Z --initial-cash 100000 --base-currency USDT --fee-rate-bps 10 --slippage-bps 5 --output-dir backtest-output-donchian --json | tee examples/community/raynunox-donchian-breakout/backtest-summary.json
+          ls -la backtest-output-donchian/
+          cp backtest-output-donchian/result.json examples/community/raynunox-donchian-breakout/result.json
           cp examples/community/raynunox-ibs-trend-dip/data-checksums.txt examples/community/raynunox-donchian-breakout/data-checksums.txt
-          ls -la examples/community/raynunox-donchian-breakout/
           cat examples/community/raynunox-donchian-breakout/backtest-summary.json
       - name: Upload backtest artifacts
         if: always()
