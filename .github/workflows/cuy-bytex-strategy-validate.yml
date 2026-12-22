@@ -49,23 +49,20 @@ jobs:
       - name: Download pinned real Binance BTCUSDT 4h 2025 klines
         shell: python3 {0}
         run: |
-          import csv, hashlib, io, json, os, urllib.request, zipfile
-          # Pinned SHA256 of the official monthly archives (verified 2026-12-22).
-          # Same pinned dataset for both strategies; do not change after seeing results.
-          # The authoritative pinned checksums live in the repo; read them so this
-          # workflow and data-checksums.txt can never drift apart.
+          import csv, hashlib, io, json, os, re, urllib.request, zipfile
+          # Pinned SHA256 of the official monthly archives, read from the repo so
+          # this workflow and data-checksums.txt can never drift apart. Same pinned
+          # dataset for both strategies; do not change after seeing results.
           pinned = {}
           with open("examples/community/raynunox-ibs-trend-dip/data-checksums.txt") as fh:
               for line in fh:
                   parts = line.split()
                   if len(parts) == 2:
-                      pinned[parts[0]] = parts[1]
+                      month = re.search(r"(2025-\d{2})", parts[1]).group(1)
+                      pinned[month] = parts[0]
           assert len(pinned) == 12, pinned
-          strat = "examples/community/raynunox-ibs-trend-dip"
-          strat2 = "examples/community/raynunox-donchian-breakout"
           out_path = os.path.join(os.environ["RUNNER_TEMP"], "BTCUSDT-4h-2025.jsonl")
           total = 0
-          checks = []
           with open(out_path, "w") as out:
               for month in sorted(pinned):
                   url = f"https://data.binance.vision/data/spot/monthly/klines/BTCUSDT/4h/BTCUSDT-4h-{month}.zip"
@@ -74,7 +71,6 @@ jobs:
                   digest = hashlib.sha256(blob).hexdigest()
                   print(month, digest)
                   assert digest == pinned[month], f"checksum mismatch {month}: {digest} != {pinned[month]}"
-                  checks.append(f"{month} {digest}")
                   zf = zipfile.ZipFile(io.BytesIO(blob))
                   name = zf.namelist()[0]
                   rows = list(csv.reader(io.TextIOWrapper(zf.open(name))))
@@ -85,9 +81,6 @@ jobs:
                       total += 1
           print("candles", total)
           assert total == 2190, total
-          for folder in (strat, strat2):
-              with open(os.path.join(folder, "data-checksums.txt"), "w") as fh:
-                  fh.write("\n".join(checks) + "\n")
       - name: Import candles into throwaway catalog
         run: |
           dotnet run --project src/Bytex.Cli -c Release --no-build -- data import --catalog "$RUNNER_TEMP/catalog" --instrument BTCUSDT --venue binance --market-type spot --timeframe 4h --format jsonl --file "$RUNNER_TEMP/BTCUSDT-4h-2025.jsonl"
@@ -117,6 +110,7 @@ jobs:
       - name: Save Donchian breakout result.json if produced
         run: |
           if [ -f result.json ]; then cp result.json examples/community/raynunox-donchian-breakout/result.json; fi
+          cp examples/community/raynunox-ibs-trend-dip/data-checksums.txt examples/community/raynunox-donchian-breakout/data-checksums.txt
           ls -la examples/community/raynunox-donchian-breakout/
           cat examples/community/raynunox-donchian-breakout/backtest-summary.json
       - name: Upload backtest artifacts
