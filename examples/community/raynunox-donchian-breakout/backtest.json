@@ -1,31 +1,37 @@
 {
-  "catalog": {
-    "kind": "directory",
-    "path": "./catalog"
+  "engine": {
+    "runId": "donchian-breakout-btcusdt-4h-2025",
+    "tradingRuntime": {
+      "moduleHostId": "bytex"
+    }
   },
-  "document": {
-    "kind": "file",
-    "path": "examples/community/raynunox-donchian-breakout/strategy.json"
-  },
-  "output": {
-    "kind": "directory",
-    "path": "examples/community/raynunox-donchian-breakout/backtest-output"
-  },
-  "backtest": {
-    "start": "2025-01-01T00:00:00.000Z",
-    "end": "2025-12-31T23:59:59.000Z",
-    "startingBalance": {
-      "value": "100000",
-      "currency": "USDT"
-    },
-    "initialPositions": [],
-    "execution": {
-      "type": "broker",
-      "fill": {
-        "feeRate": "0.001",
-        "slippageBps": "5"
+  "venues": [
+    {
+      "venue": "BINANCE",
+      "accountType": "cash",
+      "omsType": "netting",
+      "barExecution": "ohlcPath",
+      "startingBalances": [
+        "100000 USDT"
+      ]
+    }
+  ],
+  "data": [
+    {
+      "catalogPath": "./catalog",
+      "dataKind": "bars",
+      "marketKey": "bx-market:v2/BINANCE/BTCUSDT",
+      "candleSeries": "bx-candle:v2/BINANCE/BTCUSDT/hour/4/last/provider"
+    }
+  ],
+  "strategies": [
+    {
+      "providerId": "bytex.document",
+      "name": "donchian-breakout",
+      "payload": {
+        "documentPath": "examples/community/raynunox-donchian-breakout/strategy.json"
       }
-    },
-    "benchmarkInstrument": "bx-market:v2/BINANCE/BTCUSDT"
-  }
+    }
+  ],
+  "outputDirectory": "examples/community/raynunox-donchian-breakout/backtest-output"
 }
